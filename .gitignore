@@ -1,34 +1,127 @@
-# Gradle files
-.gradle/
+####################################
+# Android
+####################################
+
+# Built outputs
 build/
+**/build/
+*.apk
+*.aab
+*.ap_
+*.dex
 
-# Local configuration file (sdk path, etc)
+# Signed release artifacts (never commit)
+*.jks
+*.keystore
+keystore.properties
+release-keystore.jks
+upload-keystore.jks
+
+# Gradle
+.gradle/
+**/gradle-wrapper.properties.bak
+gradle/wrapper/gradle-wrapper.jar
+
+# Local developer config – machine-specific, never shared
 local.properties
+local.defaults.properties
 
-# Log/OS Files
-*.log
-
-# Android Studio generated files and folders
+# Android Studio / IntelliJ IDEA
+.idea/
+*.iml
+*.ipr
+*.iws
+.DS_Store
 captures/
 .externalNativeBuild/
 .cxx/
-*.aab
-*.apk
-output-metadata.json
+.navigation/
 
-# IntelliJ
-*.iml
-.idea/
+# IntelliJ workspace files that are user-specific
+.idea/workspace.xml
+.idea/tasks.xml
+.idea/gradle.xml
+.idea/assetWizardSettings.xml
+.idea/dictionaries
+.idea/dynamic.classpath
+.idea/jarRepositories.xml
+.idea/libraries/
+.idea/modules.xml
+.idea/vcs.xml
+.idea/.gitignore
+
+# Legacy IntelliJ noise
 misc.xml
 deploymentTargetDropDown.xml
 render.experimental.xml
 
-# Keystore files
-*.jks
-*.keystore
+####################################
+# Secrets / Keys / Config
+####################################
 
-# Google Services (e.g. APIs or Firebase)
+# Firebase / Google Services
 google-services.json
+GoogleService-Info.plist
 
-# Android Profiling
+# API keys, secrets — add your own patterns here
+secrets.properties
+apikeys.properties
+*.env
+.env.*
+
+####################################
+# NDK / CMake (native code)
+####################################
+.externalNativeBuild/
+.cxx/
+*.so
+*.o
+*.a
+
+####################################
+# Profiling & Debugging
+####################################
 *.hprof
+*.prof
+
+####################################
+# Test results / Reports
+####################################
+**/test-results/
+**/reports/
+
+####################################
+# Log files
+####################################
+*.log
+logs/
+
+####################################
+# macOS
+####################################
+.DS_Store
+.AppleDouble
+.LSOverride
+Icon?
+._*
+.Spotlight-V100
+.Trashes
+
+####################################
+# Windows
+####################################
+Thumbs.db
+ehthumbs.db
+Desktop.ini
+$RECYCLE.BIN/
+
+####################################
+# Linux
+####################################
+*~
+
+####################################
+# Output metadata (CI artifacts)
+####################################
+output-metadata.json
+mapping.txt
