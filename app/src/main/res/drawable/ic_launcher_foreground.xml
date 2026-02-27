@@ -1,0 +1,93 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+    LookAway adaptive icon foreground.
+    Design: A stylized eye (iris + pupil) overlaid by a digital shield.
+    Colours match the LookAway theme:
+      - Shield outline : #4FC3F7 (LookAwayBlue)
+      - Eye iris       : #7C4DFF (LookAwayPurple)
+      - Shield fill    : transparent / deep dark
+      - Circuit detail : #00BFA5 (LookAwayTeal)
+-->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+
+    <!-- ── Shield body ──────────────────────────────────────────────────── -->
+    <path
+        android:pathData="M54,12 L22,26 L22,52 C22,71 36,87 54,94 C72,87 86,71 86,52 L86,26 Z"
+        android:fillColor="#1A237E"
+        android:fillAlpha="0.9" />
+
+    <!-- Shield glowing outline -->
+    <path
+        android:pathData="M54,14 L24,27.5 L24,52 C24,70 37.5,85.5 54,92 C70.5,85.5 84,70 84,52 L84,27.5 Z"
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#4FC3F7"
+        android:strokeWidth="2.5" />
+
+    <!-- Inner shield line -->
+    <path
+        android:pathData="M54,20 L30,31 L30,52 C30,66 40.5,79 54,85 C67.5,79 78,66 78,52 L78,31 Z"
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#4FC3F7"
+        android:strokeWidth="1"
+        android:strokeAlpha="0.5" />
+
+    <!-- ── Eye whites ─────────────────────────────────────────────────── -->
+    <path
+        android:pathData="M20,54 Q54,28 88,54 Q54,80 20,54 Z"
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.95" />
+
+    <!-- ── Iris ───────────────────────────────────────────────────────── -->
+    <path
+        android:pathData="M 38, 54 a 16,16 0 1,0 32,0 a 16,16 0 1,0 -32,0"
+        android:fillColor="#7C4DFF" />
+
+    <!-- Iris glow ring -->
+    <path
+        android:pathData="M 38, 54 a 16,16 0 1,0 32,0 a 16,16 0 1,0 -32,0"
+        android:fillColor="@android:color/transparent"
+        android:strokeColor="#B39DDB"
+        android:strokeWidth="1.5" />
+
+    <!-- ── Pupil ───────────────────────────────────────────────────────── -->
+    <path
+        android:pathData="M 47, 54 a 7,7 0 1,0 14,0 a 7,7 0 1,0 -14,0"
+        android:fillColor="#0A0E1A" />
+
+    <!-- Pupil highlight -->
+    <path
+        android:pathData="M 54.5, 51 a 2.5,2.5 0 1,0 5,0 a 2.5,2.5 0 1,0 -5,0"
+        android:fillColor="#FFFFFF"
+        android:fillAlpha="0.6" />
+
+    <!-- ── Circuit trace details (teal, subtle) ──────────────────────── -->
+    <!-- Left circuit dot -->
+    <path
+        android:pathData="M 32.5, 38 a 1.5,1.5 0 1,0 3,0 a 1.5,1.5 0 1,0 -3,0"
+        android:fillColor="#00BFA5" />
+    <path
+        android:pathData="M35,38 L42,38"
+        android:strokeColor="#00BFA5"
+        android:strokeWidth="1"
+        android:fillColor="@android:color/transparent" />
+
+    <!-- Right circuit dot -->
+    <path
+        android:pathData="M 72.5, 38 a 1.5,1.5 0 1,0 3,0 a 1.5,1.5 0 1,0 -3,0"
+        android:fillColor="#00BFA5" />
+    <path
+        android:pathData="M66,38 L73,38"
+        android:strokeColor="#00BFA5"
+        android:strokeWidth="1"
+        android:fillColor="@android:color/transparent" />
+
+    <!-- Top shield circuit node -->
+    <path
+        android:pathData="M 52, 22 a 2,2 0 1,0 4,0 a 2,2 0 1,0 -4,0"
+        android:fillColor="#4FC3F7" />
+
+</vector>

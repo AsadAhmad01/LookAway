@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">LookAway</string>
+    <string name="accessibility_service_label">LookAway Accessibility Service</string>
+    <string name="accessibility_service_description">Detects foreground app changes to automatically activate the privacy overlay for whitelisted apps.</string>
+    <string name="tile_label">LookAway</string>
+    <string name="tile_active">Privacy On</string>
+    <string name="tile_inactive">Privacy Off</string>
+    <string name="overlay_notification_title">LookAway Active</string>
+    <string name="overlay_notification_body">Privacy overlay is protecting your screen.</string>
+    <string name="overlay_notification_action_disable">Disable</string>
+    <string name="onboarding_next">Next</string>
+    <string name="onboarding_get_started">Get Started</string>
+    <string name="onboarding_back">Back</string>
+    <string name="permission_overlay_title">Overlay Permission Required</string>
+    <string name="permission_overlay_body">LookAway needs permission to draw over other apps to display the privacy overlay.</string>
+    <string name="disclaimer">This app enhances privacy against casual shoulder surfing. It does not physically block light or provide military-grade security.</string>
+</resources>
