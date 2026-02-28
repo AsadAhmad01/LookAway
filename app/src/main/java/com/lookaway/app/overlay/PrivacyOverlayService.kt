@@ -11,11 +11,9 @@ import android.graphics.PixelFormat
 import android.os.IBinder
 import android.view.Gravity
 import android.view.WindowManager
-import android.opengl.GLSurfaceView
 import androidx.core.app.NotificationCompat
 import com.lookaway.app.R
 import com.lookaway.app.core.data.PrivacyPreferences
-import com.lookaway.app.core.domain.PrivacySettings
 import com.lookaway.app.ui.MainActivity
 import dagger.hilt.android.AndroidEntryPoint
 import kotlinx.coroutines.*
@@ -25,21 +23,26 @@ import javax.inject.Inject
 /**
  * Foreground service that owns the always-on-top privacy overlay.
  *
- * Lifecycle:
- *  - Started via startForegroundService() from the Dashboard.
- *  - Attaches an EGL-backed [GLSurfaceView] to [WindowManager] covering the full screen.
- *  - Listens for settings changes via [PrivacyPreferences] and forwards them to [OverlayRenderer].
- *  - Cleans up the overlay and camera resources on destroy.
+ * This version uses [PrivacyCanvasView] instead of a GLSurfaceView/OpenGL
+ * pipeline, which ensures:
+ *  - The overlay never renders a fully-opaque black frame (the main cause of
+ *    the Pixel 3 device-lock issue).
+ *  - Touch events always pass through (FLAG_NOT_TOUCHABLE is always set).
+ *  - No EGL/GPU driver crashes can render the phone unusable.
  *
- * Security note: no camera frames are stored or transmitted.
- * The camera is only used for face detection; see [com.lookaway.app.ai.FaceAnalyzer].
+ * Lifecycle:
+ *  - Started via startForegroundService() from the Dashboard toggle.
+ *  - Attaches [PrivacyCanvasView] to [WindowManager] covering the full screen.
+ *  - Listens for settings changes via [PrivacyPreferences] and forwards them
+ *    to [PrivacyCanvasView].
+ *  - Cleans up on destroy.
  */
 @AndroidEntryPoint
 class PrivacyOverlayService : Service() {
 
     companion object {
         const val ACTION_START = "com.lookaway.app.ACTION_START_OVERLAY"
-        const val ACTION_STOP = "com.lookaway.app.ACTION_STOP_OVERLAY"
+        const val ACTION_STOP  = "com.lookaway.app.ACTION_STOP_OVERLAY"
         const val NOTIFICATION_ID = 1001
         const val CHANNEL_ID = "lookaway_overlay"
 
@@ -53,8 +56,7 @@ class PrivacyOverlayService : Service() {
     @Inject lateinit var preferences: PrivacyPreferences
 
     private lateinit var windowManager: WindowManager
-    private var overlayView: GLSurfaceView? = null
-    private var renderer: OverlayRenderer? = null
+    private var overlayView: PrivacyCanvasView? = null
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
 
@@ -64,8 +66,8 @@ class PrivacyOverlayService : Service() {
         super.onCreate()
         windowManager = getSystemService(WINDOW_SERVICE) as WindowManager
         startForeground(NOTIFICATION_ID, buildNotification())
-        observeSettings()
         attachOverlay()
+        observeSettings()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -86,40 +88,36 @@ class PrivacyOverlayService : Service() {
     private fun attachOverlay() {
         if (overlayView != null) return
 
-        val r = OverlayRenderer(this)
-        renderer = r
-
-        val view = GLSurfaceView(this).apply {
-            setEGLContextClientVersion(3)
-            setEGLConfigChooser(8, 8, 8, 8, 16, 0)
-            setRenderer(r)
-            renderMode = GLSurfaceView.RENDERMODE_CONTINUOUSLY
-        }
+        val view = PrivacyCanvasView(this)
         overlayView = view
 
         val params = WindowManager.LayoutParams(
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.MATCH_PARENT,
             WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            // CRITICAL: both NOT_FOCUSABLE and NOT_TOUCHABLE must be set and
+            // never cleared — this ensures the overlay never intercepts input.
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or
                     WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or
                     WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or
-                    WindowManager.LayoutParams.FLAG_HARDWARE_ACCELERATED,
+                    WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT
         ).apply {
             gravity = Gravity.TOP or Gravity.START
         }
 
         windowManager.addView(view, params)
+        view.startAnimators()
     }
 
     private fun detachOverlay() {
-        overlayView?.let {
-            it.onPause()
-            windowManager.removeViewImmediate(it)
+        overlayView?.let { v ->
+            v.stopAnimators()
+            try {
+                windowManager.removeViewImmediate(v)
+            } catch (_: Exception) { /* View already removed */ }
         }
         overlayView = null
-        renderer = null
     }
 
     // ── Settings observation ──────────────────────────────────────────────────
@@ -127,14 +125,16 @@ class PrivacyOverlayService : Service() {
     private fun observeSettings() {
         serviceScope.launch {
             preferences.settingsFlow.collectLatest { settings ->
-                renderer?.updateSettings(settings)
-                if (!settings.isEnabled) detachOverlay()
-                else if (overlayView == null) attachOverlay()
+                overlayView?.updateSettings(settings)
+                if (!settings.isEnabled) {
+                    // Settings say "off" — stop the service (user disabled via DataStore)
+                    stopSelf()
+                }
             }
         }
     }
 
-    // ── Notification ─────────────────────────────────────────────────────────
+    // ── Notification ──────────────────────────────────────────────────────────
 
     private fun buildNotification(): Notification {
         val nm = getSystemService(NOTIFICATION_SERVICE) as NotificationManager

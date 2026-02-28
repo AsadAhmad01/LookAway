@@ -27,8 +27,8 @@ import kotlinx.serialization.Serializable
 data class PrivacySettings(
     val isEnabled: Boolean = false,
     val mode: PrivacyMode = PrivacyMode.CONTRAST_COLLAPSE,
-    val intensity: Float = 0.6f,
-    val gamma: Float = 1.8f,
+    val intensity: Float = 0.7f,
+    val gamma: Float = 2.5f,
     val blurRadius: Float = 12f,
     val blurFalloff: Float = 0.4f,
     val maskDensity: Float = 0.5f,

@@ -13,19 +13,15 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.lookaway.app.ai.RiskScore
-import com.lookaway.app.core.domain.PrivacyMode
-import com.lookaway.app.core.domain.RiskLevel
-import com.lookaway.app.ui.components.RiskMeterGauge
 import com.lookaway.app.ui.theme.*
 import com.lookaway.app.ui.viewmodel.DashboardUiState
 import com.lookaway.app.ui.viewmodel.DashboardViewModel
@@ -33,13 +29,10 @@ import com.lookaway.app.ui.viewmodel.DashboardViewModel
 /**
  * Main dashboard screen.
  *
- * Displays:
- *  - Privacy toggle (large hero switch)
- *  - Mode selector (horizontal chip row)
- *  - Intensity slider
- *  - AI/Gaze toggles
- *  - Real-time Risk Meter gauge
- *  - Shoulder surf alert dialog
+ * Single toggle that enables or disables the software privacy screen protector.
+ * When enabled, a micro-stripe overlay makes the screen dark from side angles
+ * while remaining readable from directly in front — identical to how a physical
+ * privacy screen protector works.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -51,20 +44,14 @@ fun DashboardScreen(
 ) {
     val uiState by viewModel.uiState.collectAsStateWithLifecycle()
 
-    // Shoulder surf alert dialog
     if (uiState.shoulderSurfAlert) {
         ShoulderSurfAlertDialog(onDismiss = { viewModel.dismissShoulderSurfAlert() })
     }
-
-    // Permission dialog
     if (uiState.showPermissionDialog) {
         PermissionDialog(
-            onAllow = {
-                viewModel.dismissPermissionDialog()
-                // Handled by the caller via startActivity
-            },
+            onAllow   = { viewModel.dismissPermissionDialog() },
             onDismiss = { viewModel.dismissPermissionDialog() },
-            intent = viewModel.overlayPermissionIntent()
+            intent    = viewModel.overlayPermissionIntent()
         )
     }
 
@@ -72,11 +59,18 @@ fun DashboardScreen(
         topBar = {
             TopAppBar(
                 title = {
-                    Text(
-                        "LookAway",
-                        style = MaterialTheme.typography.titleLarge,
-                        fontWeight = FontWeight.Bold
-                    )
+                    Column {
+                        Text(
+                            "LookAway",
+                            style      = MaterialTheme.typography.titleLarge,
+                            fontWeight = FontWeight.Bold
+                        )
+                        Text(
+                            "Privacy Screen Protector",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
+                        )
+                    }
                 },
                 actions = {
                     IconButton(onClick = onNavigateToSettings) {
@@ -96,38 +90,21 @@ fun DashboardScreen(
                 .padding(padding)
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 20.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+            verticalArrangement   = Arrangement.spacedBy(16.dp),
+            horizontalAlignment   = Alignment.CenterHorizontally
         ) {
-            Spacer(Modifier.height(8.dp))
+            Spacer(Modifier.height(16.dp))
 
-            // ── Hero Privacy Toggle ────────────────────────────────────────
-            PrivacyHeroCard(
-                isEnabled = uiState.settings.isEnabled,
-                onToggle = { viewModel.toggleOverlay(it) }
-            )
-
-            // ── Risk Meter ────────────────────────────────────────────────
-            RiskMeterCard(riskScore = uiState.riskScore)
-
-            // ── Mode Selector ─────────────────────────────────────────────
-            ModeSelectorCard(
-                currentMode = uiState.settings.mode,
-                onModeSelected = { viewModel.selectMode(it) }
-            )
-
-            // ── Intensity Slider ──────────────────────────────────────────
-            IntensityCard(
-                intensity = uiState.settings.intensity,
+            // ── Main toggle card ──────────────────────────────────────────
+            PrivacyToggleCard(
+                isEnabled         = uiState.settings.isEnabled,
+                intensity         = uiState.settings.intensity,
+                onToggle          = { viewModel.toggleOverlay(it) },
                 onIntensityChange = { viewModel.updateIntensity(it) }
             )
 
-            // ── AI & Gaze Controls ────────────────────────────────────────
-            AiControlsCard(
-                aiEnabled = uiState.settings.aiDetectionEnabled,
-                gazeEnabled = uiState.settings.gazeTrackingEnabled,
-                onAiToggle = { viewModel.toggleAiDetection(it) },
-                onGazeToggle = { viewModel.toggleGazeTracking(it) }
-            )
+            // ── How it works explainer ────────────────────────────────────
+            HowItWorksCard()
 
             // ── Quick links ───────────────────────────────────────────────
             Row(
@@ -135,20 +112,20 @@ fun DashboardScreen(
                 horizontalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 OutlinedButton(
-                    onClick = onNavigateToWhitelist,
+                    onClick  = onNavigateToWhitelist,
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(Icons.Default.Apps, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Apps, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Whitelist")
+                    Text("App Whitelist")
                 }
                 OutlinedButton(
-                    onClick = onNavigateToPrivacyPolicy,
+                    onClick  = onNavigateToPrivacyPolicy,
                     modifier = Modifier.weight(1f)
                 ) {
-                    Icon(Icons.Default.Policy, contentDescription = null, modifier = Modifier.size(18.dp))
+                    Icon(Icons.Default.Policy, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(Modifier.width(6.dp))
-                    Text("Privacy")
+                    Text("Privacy Policy")
                 }
             }
 
@@ -157,85 +134,158 @@ fun DashboardScreen(
     }
 }
 
-// ── Sub-components ─────────────────────────────────────────────────────────────
+// ── Privacy Toggle Card ───────────────────────────────────────────────────────
 
 @Composable
-private fun PrivacyHeroCard(isEnabled: Boolean, onToggle: (Boolean) -> Unit) {
+private fun PrivacyToggleCard(
+    isEnabled: Boolean,
+    intensity: Float,
+    onToggle: (Boolean) -> Unit,
+    onIntensityChange: (Float) -> Unit
+) {
     val gradient = if (isEnabled) {
-        Brush.linearGradient(listOf(Color(0xFF0D47A1), Color(0xFF4FC3F7)))
+        Brush.linearGradient(listOf(Color(0xFF0A1628), Color(0xFF0D47A1), Color(0xFF1565C0)))
     } else {
-        Brush.linearGradient(listOf(Color(0xFF1C2340), Color(0xFF2A3060)))
+        Brush.linearGradient(listOf(Color(0xFF1A1A2E), Color(0xFF16213E), Color(0xFF0F3460)))
     }
 
     val pulseAnim = rememberInfiniteTransition(label = "pulse")
     val pulseAlpha by pulseAnim.animateFloat(
-        initialValue = if (isEnabled) 0.6f else 0f,
-        targetValue = if (isEnabled) 1f else 0f,
-        animationSpec = infiniteRepeatable(tween(1000), RepeatMode.Reverse),
-        label = "pulse_alpha"
+        initialValue  = if (isEnabled) 0.4f else 0f,
+        targetValue   = if (isEnabled) 1f else 0f,
+        animationSpec = infiniteRepeatable(tween(1200), RepeatMode.Reverse),
+        label         = "pulse_alpha"
     )
 
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .shadow(if (isEnabled) 16.dp else 4.dp, RoundedCornerShape(24.dp)),
-        shape = RoundedCornerShape(24.dp),
+            .shadow(if (isEnabled) 24.dp else 4.dp, RoundedCornerShape(32.dp)),
+        shape  = RoundedCornerShape(32.dp),
         colors = CardDefaults.cardColors(containerColor = Color.Transparent)
     ) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(gradient)
-                .padding(24.dp)
+                .padding(28.dp)
         ) {
-            Column {
+            Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
+
+                // ── Status + Switch row ───────────────────────────────────
                 Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
-                    modifier = Modifier.fillMaxWidth()
+                    modifier             = Modifier.fillMaxWidth(),
+                    verticalAlignment    = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Column {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (isEnabled) "Protected" else "Unprotected",
-                            style = MaterialTheme.typography.headlineMedium,
-                            fontWeight = FontWeight.Bold,
-                            color = Color.White
+                            text       = if (isEnabled) "Privacy ON" else "Privacy OFF",
+                            style      = MaterialTheme.typography.headlineMedium,
+                            fontWeight = FontWeight.ExtraBold,
+                            color      = Color.White
                         )
+                        Spacer(Modifier.height(4.dp))
                         Text(
-                            text = if (isEnabled) "Overlay is active" else "Tap to enable privacy",
+                            text  = if (isEnabled)
+                                "Screen is dark from the sides"
+                            else
+                                "Toggle to protect your screen",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = Color.White.copy(alpha = 0.8f)
+                            color = Color.White.copy(alpha = 0.65f)
                         )
                     }
+                    Spacer(Modifier.width(16.dp))
                     Switch(
-                        checked = isEnabled,
+                        checked         = isEnabled,
                         onCheckedChange = onToggle,
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White,
-                            checkedTrackColor = LookAwayBlue.copy(alpha = 0.6f),
-                            uncheckedThumbColor = Color.White.copy(alpha = 0.7f),
-                            uncheckedTrackColor = Color.White.copy(alpha = 0.2f)
+                        modifier        = Modifier.scale(1.4f),
+                        colors          = SwitchDefaults.colors(
+                            checkedThumbColor    = Color.White,
+                            checkedTrackColor    = Color(0xFF2979FF).copy(alpha = 0.7f),
+                            uncheckedThumbColor  = Color.White.copy(alpha = 0.6f),
+                            uncheckedTrackColor  = Color.White.copy(alpha = 0.15f)
                         )
                     )
                 }
 
-                if (isEnabled) {
-                    Spacer(Modifier.height(12.dp))
+                // ── Live indicator ─────────────────────────────────────────
+                AnimatedVisibility(
+                    visible = isEnabled,
+                    enter   = fadeIn() + expandVertically(),
+                    exit    = fadeOut() + shrinkVertically()
+                ) {
                     Row(
-                        verticalAlignment = Alignment.CenterVertically,
+                        verticalAlignment     = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(8.dp)
+                                .size(9.dp)
                                 .clip(CircleShape)
-                                .background(LookAwayTeal.copy(alpha = pulseAlpha))
+                                .background(Color(0xFF00E5FF).copy(alpha = pulseAlpha))
                         )
                         Text(
-                            "Live Protection Active",
+                            "Privacy filter active  •  Side view blocked",
                             style = MaterialTheme.typography.labelMedium,
-                            color = LookAwayTeal
+                            color = Color(0xFF00E5FF)
                         )
+                    }
+                }
+
+                // ── Intensity (stripe opacity) slider ──────────────────────
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Row(
+                        modifier              = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment     = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(
+                                Icons.Default.FilterAlt,
+                                contentDescription = null,
+                                tint   = Color.White.copy(alpha = 0.7f),
+                                modifier = Modifier.size(16.dp)
+                            )
+                            Text(
+                                "Filter Strength",
+                                style      = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.SemiBold,
+                                color      = Color.White
+                            )
+                        }
+                        Text(
+                            text  = when {
+                                intensity >= 0.80f -> "Strong (darker front)"
+                                intensity >= 0.65f -> "Balanced ✓"
+                                else              -> "Light (more readable)"
+                            },
+                            style = MaterialTheme.typography.labelLarge,
+                            color = Color.White.copy(alpha = 0.75f)
+                        )
+                    }
+                    Slider(
+                        value         = intensity,
+                        onValueChange = onIntensityChange,
+                        valueRange    = 0.5f..1.0f,   // Minimum 50% — below this has no side-blocking effect
+                        enabled       = isEnabled,
+                        colors        = SliderDefaults.colors(
+                            thumbColor            = Color.White,
+                            activeTrackColor      = Color.White.copy(alpha = 0.9f),
+                            inactiveTrackColor    = Color.White.copy(alpha = 0.2f),
+                            disabledThumbColor    = Color.White.copy(alpha = 0.3f),
+                            disabledActiveTrackColor = Color.White.copy(alpha = 0.2f)
+                        )
+                    )
+                    Row(
+                        modifier              = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text("Front readable",  style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.4f))
+                        Text("Sides blocked",   style = MaterialTheme.typography.labelSmall, color = Color.White.copy(alpha = 0.4f))
                     }
                 }
             }
@@ -243,194 +293,95 @@ private fun PrivacyHeroCard(isEnabled: Boolean, onToggle: (Boolean) -> Unit) {
     }
 }
 
+// ── How It Works Explainer ────────────────────────────────────────────────────
+
 @Composable
-private fun RiskMeterCard(riskScore: RiskScore) {
+private fun HowItWorksCard() {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
+        shape    = RoundedCornerShape(20.dp),
+        colors   = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)
+        )
     ) {
-        Column(modifier = Modifier.padding(20.dp)) {
-            Text(
-                "Privacy Risk Level",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
-            )
-            Spacer(Modifier.height(16.dp))
-            RiskMeterGauge(
-                score = riskScore.score,
-                riskLevel = riskScore.riskLevel,
-                modifier = Modifier.fillMaxWidth()
-            )
-        }
-    }
-}
-
-@Composable
-private fun ModeSelectorCard(currentMode: PrivacyMode, onModeSelected: (PrivacyMode) -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-    ) {
-        Column(modifier = Modifier.padding(20.dp)) {
-            Text(
-                "Privacy Mode",
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.SemiBold
-            )
-            Spacer(Modifier.height(12.dp))
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                PrivacyMode.entries.forEach { mode ->
-                    ModeChip(
-                        mode = mode,
-                        isSelected = mode == currentMode,
-                        onClick = { onModeSelected(mode) }
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ModeChip(mode: PrivacyMode, isSelected: Boolean, onClick: () -> Unit) {
-    val (icon, label, desc) = modeInfo(mode)
-    val bgColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer
-                  else MaterialTheme.colorScheme.surface
-    val contentColor = if (isSelected) MaterialTheme.colorScheme.onPrimaryContainer
-                       else MaterialTheme.colorScheme.onSurface
-
-    Surface(
-        onClick = onClick,
-        shape = RoundedCornerShape(12.dp),
-        color = bgColor,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        Row(
-            modifier = Modifier.padding(12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        Column(
+            modifier = Modifier.padding(20.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            Icon(icon, contentDescription = null, tint = contentColor, modifier = Modifier.size(22.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Text(label, style = MaterialTheme.typography.labelLarge, color = contentColor, fontWeight = FontWeight.SemiBold)
-                Text(desc, style = MaterialTheme.typography.bodyMedium, color = contentColor.copy(alpha = 0.7f))
-            }
-            if (isSelected) {
-                Icon(Icons.Default.CheckCircle, contentDescription = null, tint = MaterialTheme.colorScheme.primary, modifier = Modifier.size(20.dp))
-            }
-        }
-    }
-}
-
-private data class ModeInfoData(val icon: ImageVector, val label: String, val desc: String)
-private fun modeInfo(mode: PrivacyMode): ModeInfoData = when (mode) {
-    PrivacyMode.CONTRAST_COLLAPSE -> ModeInfoData(Icons.Default.Contrast, "Contrast Collapse", "Gamma-adjusted perception filter")
-    PrivacyMode.LUMINANCE_MASK    -> ModeInfoData(Icons.Default.GridOn, "Luminance Mask", "Blue-noise & micro-pattern injection")
-    PrivacyMode.PERIPHERAL_BLUR  -> ModeInfoData(Icons.Default.BlurOn, "Peripheral Blur", "Gaussian blur outside gaze zone")
-    PrivacyMode.TEMPORAL_SCRAMBLE -> ModeInfoData(Icons.Default.FlashOn, "Temporal Scramble", "Frame-alternating visual noise")
-}
-
-@Composable
-private fun IntensityCard(intensity: Float, onIntensityChange: (Float) -> Unit) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-    ) {
-        Column(modifier = Modifier.padding(20.dp)) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text("Effect Intensity", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-                Text("${(intensity * 100).toInt()}%", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.primary)
-            }
-            Spacer(Modifier.height(8.dp))
-            Slider(
-                value = intensity,
-                onValueChange = onIntensityChange,
-                valueRange = 0.1f..1.0f,
-                colors = SliderDefaults.colors(
-                    thumbColor = MaterialTheme.colorScheme.primary,
-                    activeTrackColor = MaterialTheme.colorScheme.primary
-                )
+            Text(
+                "How It Works",
+                style      = MaterialTheme.typography.titleSmall,
+                fontWeight = FontWeight.SemiBold,
+                color      = MaterialTheme.colorScheme.onSurface
             )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Text("Subtle", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
-                Text("Maximum", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f))
-            }
-        }
-    }
-}
-
-@Composable
-private fun AiControlsCard(
-    aiEnabled: Boolean,
-    gazeEnabled: Boolean,
-    onAiToggle: (Boolean) -> Unit,
-    onGazeToggle: (Boolean) -> Unit
-) {
-    Card(
-        modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(20.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-    ) {
-        Column(modifier = Modifier.padding(20.dp)) {
-            Text("AI Features", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-            Spacer(Modifier.height(12.dp))
-            ToggleRow(
-                icon = Icons.Default.Visibility,
-                label = "Shoulder Surf Detection",
-                subtitle = "Alert when multiple faces detected",
-                checked = aiEnabled,
-                onCheckedChange = onAiToggle
+            ExplainerRow(
+                icon        = Icons.Default.ViewColumn,
+                iconTint    = Color(0xFF42A5F5),
+                title       = "Micro-stripe filter",
+                description = "Draws 1px-wide alternating black & transparent stripes across your screen — the same principle as a physical privacy film."
             )
-            Divider(modifier = Modifier.padding(vertical = 8.dp), color = MaterialTheme.colorScheme.outline.copy(alpha = 0.3f))
-            ToggleRow(
-                icon = Icons.Default.RemoveRedEye,
-                label = "Gaze Zone Tracking",
-                subtitle = "Clear screen only where you look",
-                checked = gazeEnabled,
-                onCheckedChange = onGazeToggle
+            ExplainerRow(
+                icon        = Icons.Default.Visibility,
+                iconTint    = Color(0xFF66BB6A),
+                title       = "Front: readable",
+                description = "Straight-on, your eyes blend the stripes and you can still read the screen normally (slightly dimmed)."
+            )
+            ExplainerRow(
+                icon        = Icons.Default.VisibilityOff,
+                iconTint    = Color(0xFFEF5350),
+                title       = "Sides: dark",
+                description = "At 30–60° viewing angles, the black stripes block the transparent gaps — the screen appears dark to shoulder-surfers."
             )
         }
     }
 }
 
 @Composable
-private fun ToggleRow(
-    icon: ImageVector,
-    label: String,
-    subtitle: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
+private fun ExplainerRow(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    iconTint: Color,
+    title: String,
+    description: String
 ) {
     Row(
-        modifier = Modifier.fillMaxWidth(),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment     = Alignment.Top
     ) {
-        Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp), tint = MaterialTheme.colorScheme.primary)
-        Column(modifier = Modifier.weight(1f)) {
-            Text(label, style = MaterialTheme.typography.labelLarge)
-            Text(subtitle, style = MaterialTheme.typography.bodyMedium, color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f))
+        Box(
+            modifier          = Modifier
+                .size(36.dp)
+                .clip(RoundedCornerShape(10.dp))
+                .background(iconTint.copy(alpha = 0.15f)),
+            contentAlignment  = Alignment.Center
+        ) {
+            Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                title,
+                style      = MaterialTheme.typography.labelLarge,
+                fontWeight = FontWeight.SemiBold,
+                color      = MaterialTheme.colorScheme.onSurface
+            )
+            Text(
+                description,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                lineHeight = 18.sp
+            )
+        }
     }
 }
+
+// ── Dialogs ──────────────────────────────────────────────────────────────────
 
 @Composable
 private fun ShoulderSurfAlertDialog(onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = RiskCritical) },
-        title = { Text("Shoulder Surf Detected!") },
-        text = { Text("Multiple faces detected near your screen. Privacy mode has been escalated to maximum.") },
+        icon    = { Icon(Icons.Default.Warning, contentDescription = null, tint = RiskCritical) },
+        title   = { Text("Shoulder Surf Detected!") },
+        text    = { Text("Multiple faces detected near your screen. Privacy filter has been applied.") },
         confirmButton = {
             TextButton(onClick = onDismiss) { Text("OK") }
         }
@@ -442,9 +393,9 @@ private fun PermissionDialog(onAllow: () -> Unit, onDismiss: () -> Unit, intent:
     val context = androidx.compose.ui.platform.LocalContext.current
     AlertDialog(
         onDismissRequest = onDismiss,
-        icon = { Icon(Icons.Default.Security, contentDescription = null) },
-        title = { Text("Overlay Permission Required") },
-        text = { Text("LookAway needs permission to draw over other apps to display the privacy overlay.") },
+        icon    = { Icon(Icons.Default.Security, contentDescription = null) },
+        title   = { Text("Overlay Permission Required") },
+        text    = { Text("LookAway needs permission to draw over other apps to display the privacy filter.") },
         confirmButton = {
             Button(onClick = {
                 context.startActivity(intent)
